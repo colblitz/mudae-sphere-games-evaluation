@@ -2,19 +2,30 @@
  * evaluate_oh.cpp — Monte Carlo evaluator for /sphere harvest (oh).
  *
  * Runs the strategy against N randomly generated boards (default 100,000)
- * and reports:
- *   ev       — mean score across all games
+ * per tower level and reports:
+ *   ev       — mean score across all games (headline stats: highest tower level)
  *   stdev    — standard deviation of per-game scores
  *   oc_rate  — fraction of games where the strategy actually clicked the chest cell
+ *   avg_clicks   — average total clicks issued per game (5 budget clicks +
+ *                  free spP/spD→spP clicks; invalid/duplicate clicks count,
+ *                  matching ot/oq)
+ *   stdev_clicks — standard deviation of per-game click counts
+ *   levels[] — per-level breakdown for every tower level evaluated
+ *
+ * Tower levels: a level L (1..10) is the number of cells randomly revealed
+ * at game start.  All other rules are identical at every level (5-click
+ * budget, 50% chest boards).  The headline top-level stats are always those
+ * of the highest evaluated level (10 by default); --level N restricts the
+ * run to a single level.
  *
  * Board model (matches magibot harvest.py random board generator):
  *   All 25 cells are assigned a true color by sampling from the empirical
  *   appearance distribution (boards/oh_appearance_stats.json).
  *   50% of boards have one "chest" cell (OC) placed uniformly at random
- *   among all 25 positions.  10 cells are then randomly revealed at game
- *   start, chosen from the other 24 (chest cell is never pre-revealed).
- *   The remaining 15 cells start covered (spU) — their true color is known
- *   to the harness but hidden from the strategy.
+ *   among all 25 positions.  L cells (tower level L ∈ 1..10) are then
+ *   randomly revealed at game start, chosen from the other 24 (chest cell
+ *   is never pre-revealed).  The remaining 25-L cells start covered (spU) —
+ *   their true color is known to the harness but hidden from the strategy.
  *
  *   Blue  (spB) reveals 3 random covered cells when clicked.
  *   Teal  (spT) reveals 1 random covered cell when clicked.
@@ -30,6 +41,8 @@
  *
  * Usage:
  *   evaluate_oh --strategy <path> [--games N] [--seed S] [--threads N]
+ *               [--level 1-10|all]  (default all → tower levels 1..10;
+ *                                    --trace requires a single level)
  *               [--appearance-stats path/to/oh_appearance_stats.json]
  *               [--dark-stats path/to/oh_dark_stats.json]
  *               [--trace N]   (trace mode: sample N games, emit TRACE_JSON)
@@ -86,8 +99,8 @@ enum OHColor : int8_t {
 };
 
 static constexpr int N_SLOTS          = 25;
-static constexpr int N_REVEALED_START = 10;
-static constexpr int N_COV_START      = 15;
+static constexpr int MIN_TOWER_LEVEL = 1;   // tower level = cells initially revealed
+static constexpr int MAX_TOWER_LEVEL = 10;  // headline level (highest)
 static constexpr int MAX_CLICKS       = 5;
 static constexpr double CHEST_BOARD_PROB = 0.5;
 static constexpr double CHEST_EV         = 344.7;
@@ -279,7 +292,8 @@ struct OHBoard {
     bool    has_chest;
 };
 
-static OHBoard make_oh_board(const Dist& appearance_dist, std::mt19937_64& rng) {
+static OHBoard make_oh_board(const Dist& appearance_dist, std::mt19937_64& rng,
+                             int n_revealed) {
     OHBoard b;
     b.has_chest = false;
 
@@ -299,14 +313,14 @@ static OHBoard make_oh_board(const Dist& appearance_dist, std::mt19937_64& rng) 
     // All cells start covered.
     for (int i = 0; i < N_SLOTS; ++i) b.revealed[i] = false;
 
-    // Randomly reveal N_REVEALED_START cells, excluding the chest cell (chest cells
+    // Randomly reveal n_revealed cells (tower level), excluding the chest cell (chest cells
     // are never passively revealed — they always remain covered until directly clicked).
     std::vector<int> eligible;
     eligible.reserve(N_SLOTS);
     for (int i = 0; i < N_SLOTS; ++i)
         if (i != chest_slot) eligible.push_back(i);
     std::shuffle(eligible.begin(), eligible.end(), rng);
-    for (int k = 0; k < N_REVEALED_START && k < (int)eligible.size(); ++k)
+    for (int k = 0; k < n_revealed && k < (int)eligible.size(); ++k)
         b.revealed[eligible[k]] = true;
 
     return b;
@@ -329,6 +343,7 @@ struct MoveRecord {
 struct GameTrace {
     int    game_index;
     uint64_t game_seed;
+    int    n_revealed;                 // tower level: cells initially revealed
     double score;
     bool   has_chest;
     std::string initial_board[N_SLOTS];  // color name for revealed, "?" for covered
@@ -343,6 +358,7 @@ struct GameTrace {
 struct OHGameResult {
     double score;
     bool   clicked_chest;
+    int    clicks_issued;   // every click issued: budget + free spP/spD→spP + invalid
 };
 
 static OHGameResult run_oh_game(
@@ -378,11 +394,19 @@ static OHGameResult run_oh_game(
     double score         = 0.0;
     bool   clicked_chest = false;
     int    clicks_left   = MAX_CLICKS;
+    int    clicks_issued = 0;
     int    move_num      = 0;
+
+    // Tower level = number of initially-revealed cells (exposed to the
+    // strategy via init_game_payload meta as "n_revealed").
+    int n_revealed = 0;
+    for (int i = 0; i < N_SLOTS; ++i)
+        if (board.revealed[i]) ++n_revealed;
 
     std::string meta = "{\"clicks_left\":" + std::to_string(clicks_left)
                      + ",\"max_clicks\":" + std::to_string(MAX_CLICKS)
-                     + ",\"game_seed\":"  + std::to_string(game_seed) + "}";
+                     + ",\"game_seed\":"  + std::to_string(game_seed)
+                     + ",\"n_revealed\":" + std::to_string(n_revealed) + "}";
     strategy.init_game_payload(meta);
 
     // do_reveal: passively reveals a cell (sets color, does NOT set clicked)
@@ -410,6 +434,7 @@ static OHGameResult run_oh_game(
         std::vector<Cell> board_vec(game_board.begin(), game_board.end());
         Click c = strategy.next_click(board_vec, meta);
 
+        ++clicks_issued;   // every issued click counts (paid + free + invalid), matching ot/oq
         int idx = rc_to_idx(c.row, c.col);
         if (idx < 0 || idx >= N_SLOTS || game_board[idx].clicked) {
             --clicks_left;
@@ -510,7 +535,7 @@ static OHGameResult run_oh_game(
         if (!is_free) --clicks_left;
     }
 
-    return {score, clicked_chest};
+    return {score, clicked_chest, clicks_issued};
 }
 
 // ---------------------------------------------------------------------------
@@ -532,10 +557,11 @@ static void print_trace_json(const std::vector<GameTrace>& traces) {
     for (size_t gi = 0; gi < traces.size(); ++gi) {
         const auto& t = traces[gi];
         if (gi > 0) printf(",");
-        printf("{\"game_index\":%d,\"game_seed\":%llu,\"score\":%.1f,"
+        printf("{\"game_index\":%d,\"game_seed\":%llu,\"n_revealed\":%d,\"score\":%.1f,"
                "\"has_chest\":%s,\"initial_board\":[",
                t.game_index,
                (unsigned long long)t.game_seed,
+               t.n_revealed,
                t.score,
                t.has_chest ? "true" : "false");
         for (int i = 0; i < N_SLOTS; ++i) {
@@ -584,11 +610,13 @@ int main(int argc, char* argv[]) {
     n_threads = omp_get_max_threads();
 #endif
     int trace_n = 0;
+    std::string level_arg = "all";   // tower level: "all" → 1..10, or a single level 1..10
 
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--strategy") && i + 1 < argc)  strategy_path  = argv[++i];
         else if (!strcmp(argv[i], "--games")         && i + 1 < argc)  n_games    = strtoull(argv[++i], nullptr, 10);
         else if (!strcmp(argv[i], "--seed")          && i + 1 < argc)  seed       = strtoull(argv[++i], nullptr, 10);
+        else if (!strcmp(argv[i], "--level")         && i + 1 < argc)  level_arg  = argv[++i];
         else if (!strcmp(argv[i], "--threads")       && i + 1 < argc)  n_threads  = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--appearance-stats") && i + 1 < argc) appearance_stats_path = argv[++i];
         else if (!strcmp(argv[i], "--dark-stats")    && i + 1 < argc)  dark_stats_path = argv[++i];
@@ -601,8 +629,23 @@ int main(int argc, char* argv[]) {
     }
     if (strategy_path.empty()) {
         fprintf(stderr, "Usage: evaluate_oh --strategy <path> [--games N] [--seed S] [--threads N]\n"
-                        "                   [--appearance-stats path] [--dark-stats path] [--trace N]\n");
+                        "                   [--level 1-10|all] [--appearance-stats path] [--dark-stats path]\n"
+                        "                   [--trace N]  (trace mode requires a single --level)\n");
         return 1;
+    }
+
+    // Resolve tower levels to evaluate
+    std::vector<int> levels;
+    if (level_arg == "all") {
+        for (int L = MIN_TOWER_LEVEL; L <= MAX_TOWER_LEVEL; ++L) levels.push_back(L);
+    } else {
+        int L = atoi(level_arg.c_str());
+        if (L < MIN_TOWER_LEVEL || L > MAX_TOWER_LEVEL) {
+            fprintf(stderr, "ERROR: --level must be %d..%d or 'all' (got '%s')\n",
+                    MIN_TOWER_LEVEL, MAX_TOWER_LEVEL, level_arg.c_str());
+            return 1;
+        }
+        levels.push_back(L);
     }
 
     // Load appearance stats (board cell color distribution)
@@ -647,8 +690,14 @@ int main(int argc, char* argv[]) {
     // TRACE MODE
     // ------------------------------------------------------------------
     if (trace_n > 0) {
-        print_ts(); printf("Trace mode: sampling %d games (seed=%llu) ...\n",
-               trace_n, (unsigned long long)seed);
+        if (levels.size() != 1) {
+            fprintf(stderr, "ERROR: --trace requires a specific --level value (%d..%d), not 'all'.\n",
+                    MIN_TOWER_LEVEL, MAX_TOWER_LEVEL);
+            return 1;
+        }
+        int level = levels[0];
+        print_ts(); printf("Trace mode: sampling %d games (seed=%llu, level=%d) ...\n",
+               trace_n, (unsigned long long)seed, level);
         fflush(stdout);
 
         bridge->init_evaluation_run();
@@ -658,11 +707,12 @@ int main(int argc, char* argv[]) {
         for (int gi = 0; gi < trace_n; ++gi) {
             uint64_t game_seed = seed ^ (static_cast<uint64_t>(gi) * 6364136223846793005ULL + 1442695040888963407ULL);
             std::mt19937_64 rng(game_seed);
-            OHBoard board = make_oh_board(appearance_dist, rng);
+            OHBoard board = make_oh_board(appearance_dist, rng, level);
 
             GameTrace gt;
             gt.game_index = gi;
             gt.game_seed  = game_seed;
+            gt.n_revealed = level;
             gt.has_chest  = board.has_chest;
             // Build initial board: revealed cells show color, covered show "?"
             // actual_board reveals the true color of every cell
@@ -684,14 +734,11 @@ int main(int argc, char* argv[]) {
     // ------------------------------------------------------------------
     // NORMAL EVALUATION MODE
     // ------------------------------------------------------------------
-    print_ts(); printf("Strategy loaded. Running %llu games (seed=%llu, threads=%d) ...\n",
-           (unsigned long long)n_games, (unsigned long long)seed, n_threads);
+    uint64_t total_games = n_games * static_cast<uint64_t>(levels.size());
+    print_ts(); printf("Strategy loaded. Running %llu games per level (seed=%llu, threads=%d, levels %d..%d) ...\n",
+           (unsigned long long)n_games, (unsigned long long)seed, n_threads,
+           levels.front(), levels.back());
     fflush(stdout);
-
-    // Per-thread accumulators
-    std::vector<Welford>  ev_acc(n_threads);
-    std::vector<Welford>  ev_no_chest_acc(n_threads);  // score excluding chest cell value
-    std::vector<uint64_t> chest_clicked_count(n_threads, 0);
 
     // Per-thread strategy bridges and state (each thread needs its own instance)
     std::vector<std::unique_ptr<StrategyBridge>> bridges(n_threads);
@@ -705,82 +752,128 @@ int main(int argc, char* argv[]) {
     double init_run_elapsed = std::chrono::duration<double>(
         std::chrono::steady_clock::now() - t_init0).count();
 
+    // Per-level merged stats
+    struct OHLevelStats {
+        int      n_revealed;
+        uint64_t n_games;
+        double   ev, stdev;
+        double   ev_no_chest, stdev_no_chest;
+        double   oc_rate;
+        double   avg_clicks, stdev_clicks;
+    };
+    std::vector<OHLevelStats> level_stats;
+    level_stats.reserve(levels.size());
+
     std::atomic<uint64_t> done_count(0);
-    ProgressReporter prog(n_games, 10000);
+    ProgressReporter prog(total_games, std::max<uint64_t>(10000, total_games / 100));
 
     // Release the GIL so OpenMP threads can each re-acquire it via PyGILState_Ensure
     PyThreadState* _tstate = Py_IsInitialized() ? PyEval_SaveThread() : nullptr;
 
 #ifdef _OPENMP
     omp_set_num_threads(n_threads);
-    #pragma omp parallel for schedule(dynamic, 1024)
 #endif
-    for (int64_t g = 0; g < static_cast<int64_t>(n_games); ++g) {
-#ifdef _OPENMP
-        int tid = omp_get_thread_num();
-#else
-        int tid = 0;
-#endif
-        // Each game uses a unique seed derived from the master seed and game index,
-        // ensuring deterministic results for the same (seed, n_games) regardless of
-        // thread count or scheduling.
-        uint64_t game_seed = seed ^ (static_cast<uint64_t>(g) * 6364136223846793005ULL + 1442695040888963407ULL);
-        std::mt19937_64 rng(game_seed);
-        OHBoard board = make_oh_board(appearance_dist, rng);
-        // game_seed is forwarded into run_oh_game → init_game_payload meta so strategies can
-        // seed their own RNG deterministically, producing identical results across runs.
-        OHGameResult result{};
-        try {
-            result = run_oh_game(board, dark_dist, *bridges[tid], rng, game_seed);
-        } catch (const std::exception& e) {
-            fprintf(stderr, "\nERROR on game %lld (seed=%llu): %s\n",
-                    (long long)g, (unsigned long long)game_seed, e.what());
-            exit(1);
-        }
-        if (result.clicked_chest) ++chest_clicked_count[tid];
-        ev_acc[tid].update(result.score);
-        double score_no_chest = result.score - (result.clicked_chest ? CHEST_EV : 0.0);
-        ev_no_chest_acc[tid].update(score_no_chest);
 
-        uint64_t d = done_count.fetch_add(1) + 1;
-        if (d % prog.interval == 0)
-            prog.report(d, ev_acc[tid].mean);
+    for (int level : levels) {
+        // Per-thread accumulators (reset for each level)
+        std::vector<Welford>  ev_acc(n_threads);
+        std::vector<Welford>  ev_no_chest_acc(n_threads);  // score excluding chest cell value
+        std::vector<Welford>  clicks_acc(n_threads);       // clicks issued per game
+        std::vector<uint64_t> chest_clicked_count(n_threads, 0);
+
+#ifdef _OPENMP
+        #pragma omp parallel for schedule(dynamic, 1024)
+#endif
+        for (int64_t g = 0; g < static_cast<int64_t>(n_games); ++g) {
+#ifdef _OPENMP
+            int tid = omp_get_thread_num();
+#else
+            int tid = 0;
+#endif
+            // Each game uses a unique seed derived from the master seed and its
+            // per-level game index, ensuring deterministic results for the same
+            // (seed, n_games) regardless of thread count or scheduling.  Level 10
+            // therefore produces bit-identical results to the pre-tower binary.
+            uint64_t game_seed = seed ^ (static_cast<uint64_t>(g) * 6364136223846793005ULL + 1442695040888963407ULL);
+            std::mt19937_64 rng(game_seed);
+            OHBoard board = make_oh_board(appearance_dist, rng, level);
+            // game_seed is forwarded into run_oh_game → init_game_payload meta so strategies can
+            // seed their own RNG deterministically, producing identical results across runs.
+            OHGameResult result{};
+            try {
+                result = run_oh_game(board, dark_dist, *bridges[tid], rng, game_seed);
+            } catch (const std::exception& e) {
+                fprintf(stderr, "\nERROR on level %d game %lld (seed=%llu): %s\n",
+                        level, (long long)g, (unsigned long long)game_seed, e.what());
+                exit(1);
+            }
+            if (result.clicked_chest) ++chest_clicked_count[tid];
+            ev_acc[tid].update(result.score);
+            double score_no_chest = result.score - (result.clicked_chest ? CHEST_EV : 0.0);
+            ev_no_chest_acc[tid].update(score_no_chest);
+            clicks_acc[tid].update(static_cast<double>(result.clicks_issued));
+
+            uint64_t d = done_count.fetch_add(1) + 1;
+            if (d % prog.interval == 0)
+                prog.report(d, ev_acc[tid].mean);
+        }
+
+        // Merge per-thread accumulators (Chan's parallel Welford)
+        auto merge_acc = [&n_threads](const std::vector<Welford>& acc,
+                                      double& mean_out, double& M2_out, uint64_t& count_out) {
+            mean_out = 0.0; M2_out = 0.0; count_out = 0;
+            for (int t = 0; t < n_threads; ++t) {
+                uint64_t nb = acc[t].count;
+                if (nb == 0) continue;
+                if (count_out == 0) {
+                    mean_out = acc[t].mean; M2_out = acc[t].M2; count_out = nb;
+                    continue;
+                }
+                double delta = acc[t].mean - mean_out;
+                uint64_t nc  = count_out + nb;
+                mean_out += delta * static_cast<double>(nb) / static_cast<double>(nc);
+                M2_out   += acc[t].M2 + delta * delta
+                            * static_cast<double>(count_out)
+                            * static_cast<double>(nb) / static_cast<double>(nc);
+                count_out = nc;
+            }
+        };
+        double mean_total = 0.0, M2_total = 0.0;
+        double mean_no_chest = 0.0, M2_no_chest = 0.0;
+        double clicks_mean = 0.0, clicks_M2 = 0.0;
+        uint64_t count_total = 0, clicks_count = 0;
+        uint64_t total_chest_clicks = 0;
+        merge_acc(ev_acc, mean_total, M2_total, count_total);
+        merge_acc(ev_no_chest_acc, mean_no_chest, M2_no_chest, count_total);
+        merge_acc(clicks_acc, clicks_mean, clicks_M2, clicks_count);
+        for (int t = 0; t < n_threads; ++t)
+            total_chest_clicks += chest_clicked_count[t];
+
+        auto stdev_of = [](double M2, uint64_t n) {
+            return n > 1 ? std::sqrt(M2 / static_cast<double>(n - 1)) : 0.0;
+        };
+
+        OHLevelStats st{};
+        st.n_revealed       = level;
+        st.n_games          = count_total;
+        st.ev               = mean_total;
+        st.stdev            = stdev_of(M2_total, count_total);
+        st.ev_no_chest      = mean_no_chest;
+        st.stdev_no_chest   = stdev_of(M2_no_chest, count_total);
+        st.oc_rate          = count_total > 0
+                              ? static_cast<double>(total_chest_clicks) / static_cast<double>(count_total) : 0.0;
+        st.avg_clicks       = clicks_mean;
+        st.stdev_clicks     = stdev_of(clicks_M2, clicks_count);
+        level_stats.push_back(st);
     }
-    prog.done(ev_acc[0].mean);
 
     // Re-acquire the GIL on the main thread
     if (_tstate) PyEval_RestoreThread(_tstate);
 
-    // Merge per-thread accumulators (Chan's parallel Welford)
-    double   mean_total = 0.0, M2_total = 0.0;
-    double   mean_no_chest = 0.0, M2_no_chest = 0.0;
-    uint64_t count_total = 0;
-    uint64_t total_chest_clicks = 0;
-    for (int t = 0; t < n_threads; ++t) {
-        uint64_t nb = ev_acc[t].count;
-        if (nb == 0) continue;
-        // Merge ev_acc
-        double delta = ev_acc[t].mean - mean_total;
-        uint64_t nc  = count_total + nb;
-        mean_total  += delta * static_cast<double>(nb) / static_cast<double>(nc);
-        M2_total    += ev_acc[t].M2 + delta * delta
-                       * static_cast<double>(count_total)
-                       * static_cast<double>(nb) / static_cast<double>(nc);
-        // Merge ev_no_chest_acc
-        double delta_nc = ev_no_chest_acc[t].mean - mean_no_chest;
-        mean_no_chest  += delta_nc * static_cast<double>(nb) / static_cast<double>(nc);
-        M2_no_chest    += ev_no_chest_acc[t].M2 + delta_nc * delta_nc
-                          * static_cast<double>(count_total)
-                          * static_cast<double>(nb) / static_cast<double>(nc);
-        count_total  = nc;
-        total_chest_clicks += chest_clicked_count[t];
-    }
-    double stdev_total = count_total > 1
-        ? std::sqrt(M2_total / static_cast<double>(count_total - 1)) : 0.0;
-    double stdev_no_chest = count_total > 1
-        ? std::sqrt(M2_no_chest / static_cast<double>(count_total - 1)) : 0.0;
+    prog.done(level_stats.back().ev);
 
-    double oc_rate = static_cast<double>(total_chest_clicks) / static_cast<double>(count_total);
+    // Headline stats = the highest evaluated tower level (10 by default).
+    const OHLevelStats& head = level_stats.back();
     printf("\nRESULT_JSON: {\"game\":\"oh\","
            "\"strategy\":\"%s\","
            "\"n_games\":%llu,"
@@ -790,16 +883,40 @@ int main(int argc, char* argv[]) {
            "\"ev_no_chest\":%.4f,"
            "\"stdev_no_chest\":%.4f,"
            "\"oc_rate\":%.4f,"
-           "\"init_run_elapsed_s\":%.4f}\n",
+           "\"avg_clicks\":%.4f,"
+           "\"stdev_clicks\":%.4f,"
+           "\"init_run_elapsed_s\":%.4f,"
+           "\"levels\":[",
            strategy_path.c_str(),
-           (unsigned long long)count_total,
+           (unsigned long long)head.n_games,
            (unsigned long long)seed,
-           mean_total,
-           stdev_total,
-           mean_no_chest,
-           stdev_no_chest,
-           oc_rate,
+           head.ev,
+           head.stdev,
+           head.ev_no_chest,
+           head.stdev_no_chest,
+           head.oc_rate,
+           head.avg_clicks,
+           head.stdev_clicks,
            init_run_elapsed);
+    for (size_t i = 0; i < level_stats.size(); ++i) {
+        const OHLevelStats& s = level_stats[i];
+        printf("%s{\"n_revealed\":%d,\"n_games\":%llu,"
+               "\"ev\":%.4f,\"stdev\":%.4f,"
+               "\"ev_no_chest\":%.4f,\"stdev_no_chest\":%.4f,"
+               "\"oc_rate\":%.4f,"
+               "\"avg_clicks\":%.4f,\"stdev_clicks\":%.4f}",
+               i > 0 ? "," : "",
+               s.n_revealed,
+               (unsigned long long)s.n_games,
+               s.ev,
+               s.stdev,
+               s.ev_no_chest,
+               s.stdev_no_chest,
+               s.oc_rate,
+               s.avg_clicks,
+               s.stdev_clicks);
+    }
+    printf("]}\n");
     fflush(stdout);
     return 0;
 }

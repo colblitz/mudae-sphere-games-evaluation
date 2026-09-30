@@ -138,7 +138,7 @@ C++ strategies require significant boilerplate (extern "C" exports, JSON parsing
 - **Misreading `board`.** The full 25-cell board is passed on every call; every cell has its current `color` and `clicked` state. If you want only the delta since your last click, diff `board` against your saved `game_state` from the previous call.
 - **Purple clicks are free in `oh` and `oq`.** A purple cell does not decrement `clicks_left`. If you see a purple, click it — it costs nothing. Do not skip it to "save" a click.
 - **Treating `init_evaluation_run` output as per-game state.** `run_state` is shared across all games. Mutating it inside `next_click` will corrupt subsequent games. Per-game bookkeeping goes in `game_state` (returned from `init_game_payload`).
-- **Assuming `game_seed` is always available in `meta`.** The `game_seed` key only exists for `oh`. Referencing it in `oc`, `oq`, or `ot` strategies will raise a `KeyError`/undefined.
+- **Assuming `game_seed` is always available in `meta`.** The `game_seed` key only exists for `oh`. Referencing it in `oc`, `oq`, or `ot` strategies will raise a `KeyError`/undefined. `oh` also passes `n_revealed` (tower level: cells initially revealed, 1–10) in the `init_game_payload` meta — headline stats are for level 10, but evaluation runs all levels 1–10.
 
 **Interface errors:**
 

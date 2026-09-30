@@ -48,6 +48,7 @@ clicks_left  int   remaining click budget (starts at 5)
 max_clicks   int   total click budget (always 5)
 game_seed    int   per-game deterministic seed; use to seed your own RNG
                    if you want reproducible results across harness runs
+n_revealed   int   tower level (1-10): cells initially revealed (init meta only)
 
 STATE MODEL
 -----------

@@ -374,7 +374,7 @@ def make_entry(result: dict[str, Any], strategy_path: str) -> dict[str, Any]:
     for key in ("ev", "stdev", "ev_no_chest", "stdev_no_chest", "stdev_ev", "red_rate", "oc_rate",
                 "avg_clicks", "stdev_clicks", "avg_ship_clicks", "stdev_ship_clicks",
                 "perfect_rate", "all_ships_rate", "loss_5050_rate",
-                "n_games", "n_boards", "aggregate_ev", "seed",
+                "n_games", "n_boards", "aggregate_ev", "seed", "levels",
                 "games_per_cpu_s", "setup_cpu_s", "harness_elapsed_s", "cpu_model", "n_threads"):
         if key in result:
             entry[key] = result[key]
@@ -554,17 +554,57 @@ def render_perf_section(entries: list[dict]) -> str:
 
 def render_oh_table(top5: list[dict]) -> str:
     lines = [
-        "| Rank | Strategy | EV | Stdev | EV (no chest) | Stdev (no chest) | OC Rate | Commit | Date |",
-        "|------|----------|----|-------|---------------|------------------|---------|--------|------|",
+        "| Rank | Strategy | EV | Stdev | EV (no chest) | Stdev (no chest) | OC Rate | Avg Clicks | Commit | Date |",
+        "|------|----------|----|-------|---------------|------------------|---------|------------|--------|------|",
     ]
     for i, e in enumerate(top5, 1):
         fname = Path(e.get("filename", "")).name
         lines.append(
             f"| {i} | `{fname}` | {_fmt_f(e.get('ev'))} | {_fmt_f(e.get('stdev'))} "
             f"| {_fmt_f(e.get('ev_no_chest', '—'))} | {_fmt_f(e.get('stdev_no_chest', '—'))} "
-            f"| {_fmt_pct(e.get('oc_rate', '—'))} | `{e.get('commit','?')}` | {e.get('date','?')} |"
+            f"| {_fmt_pct(e.get('oc_rate', '—'))} | {_fmt_f(e.get('avg_clicks', '—'))} "
+            f"| `{e.get('commit','?')}` | {e.get('date','?')} |"
         )
     return "\n".join(lines)
+
+
+def render_oh_levels_details(top5: list[dict]) -> str:
+    """Collapsible per-tower-level breakdown for each top-5 oh strategy.
+
+    Headline oh stats are for tower level 10 (10 initially-revealed cells);
+    this section breaks each strategy row down across all tower levels 1..10.
+    Entries from before the levels rollout have no 'levels' data and render
+    as '—'.
+    """
+    if not top5:
+        return ""
+    level_ids = [str(L) for L in range(1, 11)]
+
+    def _level_value(e: dict, key: str, L: str) -> Any:
+        for v in e.get("levels", []):
+            if str(v.get("n_revealed")) == L:
+                return v.get(key, "—")
+        return "—"
+
+    def _matrix(title: str, key: str, fmt) -> str:
+        hdr = "| Strategy |" + "".join(f" L{L} |" for L in level_ids)
+        sep = "|----------|" + "------|" * len(level_ids)
+        rows = [f"**{title}**\n", hdr, sep]
+        for e in top5:
+            fname = Path(e.get("filename", "")).name
+            cells = "".join(f" {fmt(_level_value(e, key, L))} |" for L in level_ids)
+            rows.append(f"| `{fname}` |{cells}")
+        return "\n".join(rows)
+
+    matrices = "\n\n".join([
+        _matrix("EV per tower level", "ev", lambda v: _fmt_f(v) if v != "—" else "—"),
+        _matrix("OC Rate per tower level", "oc_rate", lambda v: _fmt_pct(v) if v != "—" else "—"),
+        _matrix("Avg Clicks per tower level", "avg_clicks", lambda v: _fmt_f(v) if v != "—" else "—"),
+    ])
+    return (
+        f"\n<details>\n<summary>Per-tower-level breakdown (levels 1–10 = cells initially revealed)</summary>\n\n"
+        f"{matrices}\n\n</details>"
+    )
 
 
 def render_oc_oq_table(top5: list[dict], game: str) -> str:
@@ -663,6 +703,7 @@ def render_leaderboard_section() -> str:
             top5 = lb.get("top5", [])
             parts.append(render_oh_table(top5))
             if top5:
+                parts.append(render_oh_levels_details(top5))
                 parts.append("\n" + render_perf_section(top5))
         elif game == "oq":
             top10 = lb.get("top10", lb.get("top5", []))
@@ -735,7 +776,8 @@ def render_trace(game: str, traces: list[dict[str, Any]]) -> None:
         if game == "oh":
             chest_tag = "  [has chest]" if t.get("has_chest") else ""
             seed_tag = f"  seed={t.get('game_seed', '?')}"
-            print(f"\n--- Game {gi}/{total}{chest_tag}{seed_tag}  score={score:.0f} SP ---")
+            level_tag = f"  level={t.get('n_revealed', '?')}" if "n_revealed" in t else ""
+            print(f"\n--- Game {gi}/{total}{chest_tag}{seed_tag}{level_tag}  score={score:.0f} SP ---")
         elif game == "ot":
             nc = t.get("n_colors", "?")
             assign = [c for c in t.get("color_assignment", []) if c]
@@ -800,6 +842,8 @@ def main() -> None:
                         help="RNG seed (evaluation and trace mode)  default: 42")
     parser.add_argument("--n-colors",        default="all",
                         help="(ot) 6|7|8|9|all  default: all")
+    parser.add_argument("--level",           default="all",
+                        help="(oh) tower level 1-10 (initially-revealed cells) or all  default: all")
     parser.add_argument("--threads",         type=int,
                         help="number of parallel threads  default: all cores")
     parser.add_argument("--boards-dir",      help="override boards directory")
@@ -837,11 +881,18 @@ def main() -> None:
               file=sys.stderr)
         sys.exit(1)
 
+    # --trace for oh requires a specific tower level
+    if args.trace and args.game == "oh" and args.level == "all":
+        print("ERROR: --trace for oh requires a specific --level value (1-10).",
+              file=sys.stderr)
+        sys.exit(1)
+
     # Build harness extra args
     extra: list[str] = []
     if args.game == "oh":
         extra += ["--games", str(args.games)]
         extra += ["--seed", str(args.seed)]
+        extra += ["--level", str(args.level)]
     if args.game == "ot":
         extra += ["--n-colors", args.n_colors]
     if args.game == "ot" and getattr(args, "with_stats", False):
@@ -948,11 +999,14 @@ def main() -> None:
     # Timing summary
     # ------------------------------------------------------------------
     total_elapsed = time.perf_counter() - t_start
-    # Determine game count: oh uses n_games, board-based games use n_boards.
-    # For ot with multiple variants, sum n_boards across variants if present.
+    # Determine game count: oh uses n_games (per level — sum levels for the
+    # true total), board-based games use n_boards.  For ot with multiple
+    # variants, sum n_boards across variants if present.
     n_games_run: int = 0
     if "n_games" in result:
         n_games_run = result["n_games"]
+        if "levels" in result and len(result["levels"]) > 1:
+            n_games_run = sum(v.get("n_games", 0) for v in result["levels"])
     elif "variants" in result:
         n_games_run = sum(v.get("n_boards", 0) for v in result["variants"])
     elif "n_boards" in result:
@@ -1075,6 +1129,7 @@ def main() -> None:
     if args.game == "oh":
         run_params["n_games"] = args.games
         run_params["seed"] = args.seed
+        run_params["level"] = args.level
     if args.game == "ot":
         run_params["n_colors"] = args.n_colors
     run_params["harness_elapsed_s"] = round(harness_elapsed, 3)
@@ -1100,7 +1155,7 @@ def main() -> None:
         for key in ("ev", "stdev", "ev_no_chest", "stdev_no_chest", "stdev_ev", "red_rate", "oc_rate",
                     "avg_clicks", "stdev_clicks", "avg_ship_clicks", "stdev_ship_clicks",
                     "perfect_rate", "all_ships_rate", "loss_5050_rate",
-                    "n_games", "n_boards", "aggregate_ev", "seed"):
+                    "n_games", "n_boards", "aggregate_ev", "seed", "levels"):
             if key in res:
                 entry[key] = res[key]
         for key in ("games_per_cpu_s", "setup_cpu_s", "harness_elapsed_s", "n_threads", "cpu_model"):

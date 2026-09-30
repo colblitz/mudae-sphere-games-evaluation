@@ -60,6 +60,7 @@
  *   clicks_left  number  remaining budget (starts at 5)
  *   max_clicks   number  total budget (always 5)
  *   game_seed    number  per-game deterministic seed
+ *   n_revealed   number  tower level (1-10): cells initially revealed (init meta only)
  *
  * See also
  * --------

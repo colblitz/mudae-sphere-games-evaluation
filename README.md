@@ -154,10 +154,36 @@ The top 5 strategies per game, ranked by expected value (EV). Updated automatica
 <!-- LEADERBOARD_START -->
 ### /sphere harvest (oh)
 
-| Rank | Strategy | EV | Stdev | EV (no chest) | Stdev (no chest) | OC Rate | Commit | Date |
-|------|----------|----|-------|---------------|------------------|---------|--------|------|
-| 1 | `colblitz_bellman.cpp` | 235.75 | 152.92 | 155.34 | 89.92 | 23.33% | `8f4e3b5` | 2026-04-25 |
-| 2 | `load_data.py` | 196.29 | 103.15 | 175.68 | 74.29 | 5.98% | `da54712` | 2026-04-25 |
+| Rank | Strategy | EV | Stdev | EV (no chest) | Stdev (no chest) | OC Rate | Avg Clicks | Commit | Date |
+|------|----------|----|-------|---------------|------------------|---------|------------|--------|------|
+| 1 | `colblitz_bellman.cpp` | 235.75 | 152.92 | 155.34 | 89.92 | 23.33% | — | `8f4e3b5` | 2026-04-25 |
+| 2 | `load_data.py` | 196.29 | 103.15 | 175.68 | 74.29 | 5.98% | — | `da54712` | 2026-04-25 |
+
+<details>
+<summary>Per-tower-level breakdown (levels 1–10 = cells initially revealed)</summary>
+
+**EV per tower level**
+
+| Strategy | L1 | L2 | L3 | L4 | L5 | L6 | L7 | L8 | L9 | L10 |
+|----------|------|------|------|------|------|------|------|------|------|------|
+| `colblitz_bellman.cpp` | — | — | — | — | — | — | — | — | — | — |
+| `load_data.py` | — | — | — | — | — | — | — | — | — | — |
+
+**OC Rate per tower level**
+
+| Strategy | L1 | L2 | L3 | L4 | L5 | L6 | L7 | L8 | L9 | L10 |
+|----------|------|------|------|------|------|------|------|------|------|------|
+| `colblitz_bellman.cpp` | — | — | — | — | — | — | — | — | — | — |
+| `load_data.py` | — | — | — | — | — | — | — | — | — | — |
+
+**Avg Clicks per tower level**
+
+| Strategy | L1 | L2 | L3 | L4 | L5 | L6 | L7 | L8 | L9 | L10 |
+|----------|------|------|------|------|------|------|------|------|------|------|
+| `colblitz_bellman.cpp` | — | — | — | — | — | — | — | — | — | — |
+| `load_data.py` | — | — | — | — | — | — | — | — | — | — |
+
+</details>
 
 <details>
 <summary>Performance</summary>
@@ -537,7 +563,7 @@ std::string init_evaluation_run() override {
 
 ### /sphere harvest (oh)
 
-- **Grid:** 5×5, 25 cells. **10 cells start with their real color visible** (`clicked=false`); the other 15 start covered (`color="spU"`, `clicked=false`). All 25 cells are present in the board on the first `next_click` call.
+- **Grid:** 5×5, 25 cells. **L cells start with their real color visible** (tower level L ∈ 1–10; `clicked=false`); the other 25−L start covered (`color="spU"`, `clicked=false`). All 25 cells are present in the board on the first `next_click` call.
 - **Click budget:** 5 clicks.
 - **Blue (`spB`):** reveals 3 random covered cells when clicked. Worth ~10 SP.
 - **Teal (`spT`):** reveals 1 random covered cell. Worth ~20 SP.
@@ -548,7 +574,7 @@ std::string init_evaluation_run() override {
 - **Chest boards (~50% of games):** one covered cell is a "chest" worth ~345 SP on average.
 - **Goal:** maximize total SP across your 5 clicks.
 
-**Evaluation:** 100,000 Monte Carlo games. Stats: `ev`, `stdev`, `oc_rate` (fraction of games with a chest cell).
+**Evaluation:** 1,000,000 Monte Carlo games per tower level (levels 1–10; headline stats are for level 10). Stats: `ev`, `stdev`, `ev_no_chest`, `stdev_no_chest`, `oc_rate` (fraction of games where the chest cell was clicked), `avg_clicks`, `stdev_clicks`, plus a per-level `levels` breakdown.
 
 ### /sphere chest (oc)
 
