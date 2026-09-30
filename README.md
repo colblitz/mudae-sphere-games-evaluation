@@ -156,7 +156,7 @@ The top 5 strategies per game, ranked by expected value (EV). Updated automatica
 
 | Rank | Strategy | EV | Stdev | EV (no chest) | Stdev (no chest) | OC Rate | Avg Clicks | Commit | Date |
 |------|----------|----|-------|---------------|------------------|---------|------------|--------|------|
-| 1 | `colblitz_bellman.cpp` | 235.75 | 152.92 | 155.34 | 89.92 | 23.33% | — | `8f4e3b5` | 2026-04-25 |
+| 1 | `colblitz_bellman.cpp` | 235.75 | 152.92 | 155.34 | 89.92 | 23.33% | 5.83 | `8f4e3b5` | 2026-09-30 |
 | 2 | `load_data.py` | 196.29 | 103.15 | 175.68 | 74.29 | 5.98% | — | `da54712` | 2026-04-25 |
 
 <details>
@@ -166,21 +166,21 @@ The top 5 strategies per game, ranked by expected value (EV). Updated automatica
 
 | Strategy | L1 | L2 | L3 | L4 | L5 | L6 | L7 | L8 | L9 | L10 |
 |----------|------|------|------|------|------|------|------|------|------|------|
-| `colblitz_bellman.cpp` | — | — | — | — | — | — | — | — | — | — |
+| `colblitz_bellman.cpp` | 177.56 | 182.96 | 188.54 | 194.18 | 200.28 | 205.94 | 212.28 | 218.03 | 225.61 | 235.75 |
 | `load_data.py` | — | — | — | — | — | — | — | — | — | — |
 
 **OC Rate per tower level**
 
 | Strategy | L1 | L2 | L3 | L4 | L5 | L6 | L7 | L8 | L9 | L10 |
 |----------|------|------|------|------|------|------|------|------|------|------|
-| `colblitz_bellman.cpp` | — | — | — | — | — | — | — | — | — | — |
+| `colblitz_bellman.cpp` | 10.94% | 11.45% | 12.04% | 12.67% | 13.39% | 14.31% | 15.63% | 17.58% | 19.92% | 23.33% |
 | `load_data.py` | — | — | — | — | — | — | — | — | — | — |
 
 **Avg Clicks per tower level**
 
 | Strategy | L1 | L2 | L3 | L4 | L5 | L6 | L7 | L8 | L9 | L10 |
 |----------|------|------|------|------|------|------|------|------|------|------|
-| `colblitz_bellman.cpp` | — | — | — | — | — | — | — | — | — | — |
+| `colblitz_bellman.cpp` | 5.51 | 5.54 | 5.58 | 5.62 | 5.65 | 5.69 | 5.72 | 5.76 | 5.80 | 5.83 |
 | `load_data.py` | — | — | — | — | — | — | — | — | — | — |
 
 </details>
@@ -190,7 +190,7 @@ The top 5 strategies per game, ranked by expected value (EV). Updated automatica
 
 | Strategy | Games/CPU-s | Setup CPU-s | Harness wall-s | Threads | CPU |
 |----------|-------------|-------------|----------------|---------|-----|
-| `colblitz_bellman.cpp` | 14167 | 0.01 | 8.8 | 8 | 12th Gen Intel(R) Core(TM) i3-12100 |
+| `colblitz_bellman.cpp` | 17102 | 0.01 | 73.1 | 8 | 12th Gen Intel(R) Core(TM) i3-12100 |
 | `load_data.py` | 628 | 0.00 | 19.9 | 8 | 12th Gen Intel(R) Core(TM) i3-12100 |
 
 </details>

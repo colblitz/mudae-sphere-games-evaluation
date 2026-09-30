@@ -1,24 +1,138 @@
 {
   "game": "oh",
   "metric": "ev",
-  "updated": "2026-04-25",
+  "updated": "2026-09-30",
   "top5": [
     {
       "filename": "colblitz_bellman.cpp",
       "commit": "8f4e3b5",
-      "date": "2026-04-25",
+      "date": "2026-09-30",
       "ev": 235.75,
       "stdev": 152.9199,
       "oc_rate": 0.2333,
       "n_games": 1000000,
       "seed": 42,
-      "games_per_cpu_s": 14167.1,
-      "setup_cpu_s": 0.014,
-      "harness_elapsed_s": 8.837,
+      "games_per_cpu_s": 17102.5,
+      "setup_cpu_s": 0.012,
+      "harness_elapsed_s": 73.101,
       "n_threads": 8,
       "cpu_model": "12th Gen Intel(R) Core(TM) i3-12100",
       "ev_no_chest": 155.345,
-      "stdev_no_chest": 89.9159
+      "stdev_no_chest": 89.9159,
+      "avg_clicks": 5.8327,
+      "stdev_clicks": 0.915,
+      "levels": [
+        {
+          "n_revealed": 1,
+          "n_games": 1000000,
+          "ev": 177.5627,
+          "stdev": 115.099,
+          "ev_no_chest": 139.8511,
+          "stdev_no_chest": 66.6908,
+          "oc_rate": 0.1094,
+          "avg_clicks": 5.508,
+          "stdev_clicks": 0.721
+        },
+        {
+          "n_revealed": 2,
+          "n_games": 1000000,
+          "ev": 182.9565,
+          "stdev": 117.7825,
+          "ev_no_chest": 143.4746,
+          "stdev_no_chest": 68.9095,
+          "oc_rate": 0.1145,
+          "avg_clicks": 5.5435,
+          "stdev_clicks": 0.7447
+        },
+        {
+          "n_revealed": 3,
+          "n_games": 1000000,
+          "ev": 188.5424,
+          "stdev": 120.5156,
+          "ev_no_chest": 147.0574,
+          "stdev_no_chest": 70.871,
+          "oc_rate": 0.1204,
+          "avg_clicks": 5.58,
+          "stdev_clicks": 0.7682
+        },
+        {
+          "n_revealed": 4,
+          "n_games": 1000000,
+          "ev": 194.1772,
+          "stdev": 123.526,
+          "ev_no_chest": 150.5041,
+          "stdev_no_chest": 73.0721,
+          "oc_rate": 0.1267,
+          "avg_clicks": 5.6155,
+          "stdev_clicks": 0.7912
+        },
+        {
+          "n_revealed": 5,
+          "n_games": 1000000,
+          "ev": 200.2755,
+          "stdev": 126.437,
+          "ev_no_chest": 154.1188,
+          "stdev_no_chest": 75.2034,
+          "oc_rate": 0.1339,
+          "avg_clicks": 5.6503,
+          "stdev_clicks": 0.8126
+        },
+        {
+          "n_revealed": 6,
+          "n_games": 1000000,
+          "ev": 205.9389,
+          "stdev": 130.4031,
+          "ev_no_chest": 156.6075,
+          "stdev_no_chest": 78.0899,
+          "oc_rate": 0.1431,
+          "avg_clicks": 5.6854,
+          "stdev_clicks": 0.8328
+        },
+        {
+          "n_revealed": 7,
+          "n_games": 1000000,
+          "ev": 212.2847,
+          "stdev": 134.7138,
+          "ev_no_chest": 158.414,
+          "stdev_no_chest": 80.8567,
+          "oc_rate": 0.1563,
+          "avg_clicks": 5.7214,
+          "stdev_clicks": 0.854
+        },
+        {
+          "n_revealed": 8,
+          "n_games": 1000000,
+          "ev": 218.0327,
+          "stdev": 141.1243,
+          "ev_no_chest": 157.4244,
+          "stdev_no_chest": 84.595,
+          "oc_rate": 0.1758,
+          "avg_clicks": 5.7597,
+          "stdev_clicks": 0.8761
+        },
+        {
+          "n_revealed": 9,
+          "n_games": 1000000,
+          "ev": 225.6098,
+          "stdev": 147.2002,
+          "ev_no_chest": 156.96,
+          "stdev_no_chest": 88.6939,
+          "oc_rate": 0.1992,
+          "avg_clicks": 5.7959,
+          "stdev_clicks": 0.8959
+        },
+        {
+          "n_revealed": 10,
+          "n_games": 1000000,
+          "ev": 235.75,
+          "stdev": 152.9199,
+          "ev_no_chest": 155.345,
+          "stdev_no_chest": 89.9159,
+          "oc_rate": 0.2333,
+          "avg_clicks": 5.8327,
+          "stdev_clicks": 0.915
+        }
+      ]
     },
     {
       "filename": "load_data.py",
