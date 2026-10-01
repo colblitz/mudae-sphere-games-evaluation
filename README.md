@@ -156,7 +156,7 @@ The top 5 strategies per game, ranked by expected value (EV). Updated automatica
 
 | Rank | Strategy | EV | Stdev | EV (no chest) | Stdev (no chest) | OC Rate | Avg Clicks | Commit | Date |
 |------|----------|----|-------|---------------|------------------|---------|------------|--------|------|
-| 1 | `colblitz_bellman.cpp` | 235.75 | 152.92 | 155.34 | 89.92 | 23.33% | 5.83 | `8f4e3b5` | 2026-09-30 |
+| 1 | `colblitz_bellman.cpp` | 235.72 | 152.83 | 155.41 | 89.92 | 23.30% | 5.83 | `8f4e3b5` | 2026-09-30 |
 | 2 | `load_data.py` | 196.29 | 103.15 | 175.68 | 74.29 | 5.98% | — | `da54712` | 2026-04-25 |
 
 <details>
@@ -166,14 +166,14 @@ The top 5 strategies per game, ranked by expected value (EV). Updated automatica
 
 | Strategy | L1 | L2 | L3 | L4 | L5 | L6 | L7 | L8 | L9 | L10 |
 |----------|------|------|------|------|------|------|------|------|------|------|
-| `colblitz_bellman.cpp` | 177.56 | 182.96 | 188.54 | 194.18 | 200.28 | 205.94 | 212.28 | 218.03 | 225.61 | 235.75 |
+| `colblitz_bellman.cpp` | 177.67 | 183.06 | 188.62 | 194.24 | 200.30 | 206.04 | 212.37 | 218.09 | 225.58 | 235.72 |
 | `load_data.py` | — | — | — | — | — | — | — | — | — | — |
 
 **OC Rate per tower level**
 
 | Strategy | L1 | L2 | L3 | L4 | L5 | L6 | L7 | L8 | L9 | L10 |
 |----------|------|------|------|------|------|------|------|------|------|------|
-| `colblitz_bellman.cpp` | 10.94% | 11.45% | 12.04% | 12.67% | 13.39% | 14.31% | 15.63% | 17.58% | 19.92% | 23.33% |
+| `colblitz_bellman.cpp` | 10.94% | 11.46% | 12.03% | 12.66% | 13.39% | 14.33% | 15.62% | 17.57% | 19.90% | 23.30% |
 | `load_data.py` | — | — | — | — | — | — | — | — | — | — |
 
 **Avg Clicks per tower level**
@@ -190,7 +190,7 @@ The top 5 strategies per game, ranked by expected value (EV). Updated automatica
 
 | Strategy | Games/CPU-s | Setup CPU-s | Harness wall-s | Threads | CPU |
 |----------|-------------|-------------|----------------|---------|-----|
-| `colblitz_bellman.cpp` | 17102 | 0.01 | 73.1 | 8 | 12th Gen Intel(R) Core(TM) i3-12100 |
+| `colblitz_bellman.cpp` | 21041 | 0.03 | 198.1 | 24 | 13th Gen Intel(R) Core(TM) i7-13700K |
 | `load_data.py` | 628 | 0.00 | 19.9 | 8 | 12th Gen Intel(R) Core(TM) i3-12100 |
 
 </details>
