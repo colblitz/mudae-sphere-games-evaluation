@@ -1,0 +1,43 @@
+{
+ "colour_sets": {
+  "6": {
+   "spD": 2063,
+   "spL": 4083
+  },
+  "7": {
+   "spD+spL": 875,
+   "spD+spR": 289,
+   "spD+spW": 123,
+   "spL+spR": 627,
+   "spL+spW": 220
+  },
+  "8": {
+   "spD+spL+spR": 131,
+   "spD+spL+spW": 54,
+   "spD+spR+spW": 14,
+   "spL+spR+spW": 32
+  },
+  "9": {
+   "spD+spL+spR+spW": 5
+  }
+ },
+ "mode_counts": {
+  "6": 6146,
+  "7": 2134,
+  "8": 231,
+  "9": 5
+ },
+ "source": {
+  "corpus": "data/sphere_trace.jsonl",
+  "corpus_sha256": "d044b8d96baf8866116512270a7af76655a8950c90005e9847411565ead1216d",
+  "first": "2026-03-02T18:21:43.308000+00:00",
+  "games": 8516,
+  "last": "2026-12-14T11:10:34.102000+00:00",
+  "prod": "prod_trace.jsonl",
+  "prod_sha256": "c76f739a8bd16da1738f63947bf58bc07c12ddc6e3a353223d0fa056af7e8879",
+  "skipped": {
+   "incomplete": 753,
+   "not_sphere": 4
+  }
+ }
+}

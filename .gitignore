@@ -39,3 +39,6 @@ results/
 # Small committed files (≤ ~80 MB compressed) are tracked via `git add -f`.
 data/*
 !data/.gitkeep
+scripts/ot12_generate
+data/ot12/*.bin
+data/ot12/*.txt

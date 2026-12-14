@@ -47,7 +47,7 @@ OPENMP_FLAG := $(shell $(CXX) -fopenmp -x c++ /dev/null -fsyntax-only 2>/dev/nul
 # Common include path
 # ---------------------------------------------------------------------------
 
-INCLUDES = -Iharness/common -I. -DREPO_ROOT=\"$(REPO_ROOT)\"
+INCLUDES = -Iharness/common -Iharness -I. -DREPO_ROOT=\"$(REPO_ROOT)\"
 
 # ---------------------------------------------------------------------------
 # Binaries
@@ -55,7 +55,7 @@ INCLUDES = -Iharness/common -I. -DREPO_ROOT=\"$(REPO_ROOT)\"
 
 BINARIES = harness/evaluate_oh harness/evaluate_oc harness/evaluate_oq harness/evaluate_ot harness/evaluate_ot_treewalk
 
-.PHONY: all build-harness build-oh build-oc build-oq build-ot build-ot-treewalk generate-boards clean
+.PHONY: ot12-boards check-ot12 all build-harness build-oh build-oc build-oq build-ot build-ot-treewalk generate-boards clean
 
 all: build-harness
 
@@ -84,7 +84,7 @@ harness/evaluate_oq: harness/evaluate_oq.cpp harness/common/*.h
 	    $(LDFLAGS) $(LIBS) $(PY_LDFLAGS) $(OPENMP_FLAG)
 	@echo "Built $@"
 
-harness/evaluate_ot: harness/evaluate_ot.cpp harness/common/*.h
+harness/evaluate_ot: harness/evaluate_ot.cpp harness/common/*.h harness/ot12/*.h
 	$(CXX) $(CXXFLAGS) $(INCLUDES) $(PY_CFLAGS) $(OPENMP_FLAG) \
 	    -o $@ $< \
 	    $(LDFLAGS) $(LIBS) $(PY_LDFLAGS) $(OPENMP_FLAG)
@@ -92,7 +92,7 @@ harness/evaluate_ot: harness/evaluate_ot.cpp harness/common/*.h
 
 build-ot-treewalk: harness/evaluate_ot_treewalk
 
-harness/evaluate_ot_treewalk: harness/evaluate_ot_treewalk.cpp harness/common/*.h
+harness/evaluate_ot_treewalk: harness/evaluate_ot_treewalk.cpp harness/common/*.h harness/ot12/*.h
 	$(CXX) $(CXXFLAGS) $(INCLUDES) $(PY_CFLAGS) $(OPENMP_FLAG) \
 	    -o $@ $< \
 	    $(LDFLAGS) $(LIBS) $(PY_LDFLAGS) $(OPENMP_FLAG)
@@ -107,6 +107,18 @@ scripts/generate_boards: scripts/generate_boards.cpp
 	    -o $@ $< \
 	    -llzma
 	@echo "Built $@"
+
+# ot12 game model: board files (data/ot12/ot12_boards_N.bin, not tracked) and data/ot12/ot12_model.json
+scripts/ot12_generate: scripts/ot12_generate.cpp harness/ot12/*.h
+	$(CXX) $(CXXFLAGS) -Iharness -pthread -o $@ $<
+	@echo "Built $@"
+
+ot12-boards: scripts/ot12_generate
+	scripts/ot12_generate --spec harness/ot12/ot12_spec.json --counts data/ot12_colour_counts.json --out-dir data/ot12
+
+
+check-ot12:
+	sha256sum -c --quiet harness/ot12/SHA256SUMS
 
 generate-boards: scripts/generate_boards
 	scripts/generate_boards

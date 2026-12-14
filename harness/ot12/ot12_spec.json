@@ -1,0 +1,30 @@
+{
+ "spec_version": 1,
+ "colours": ["unrevealed", "blue", "spT", "spG", "spY", "spO", "spL", "spD", "spR", "spW"],
+ "sp": {"blue": 10, "spT": 20, "spG": 35, "spY": 55, "spO": 90, "spL": 76, "spD": 104, "spR": 150, "spW": 500},
+ "placement": {
+  "rule": "horizontal: start % 5 + len <= 5; vertical: start + 5 * len <= 25 (start = top or left cell)",
+  "expected_counts": {"2": 36, "3": 26, "4": 16}
+ },
+ "order": "spT, spG, spY, spO, then the variable pairs (unordered; summed over their orders)",
+ "expected": {
+  "6": {"support": 654524},
+  "7": {"support": 2875596},
+  "8": {"support": 5769912},
+  "9": {"support": 5353210}
+ },
+ "weight_sum_tolerance": 1e-9,
+ "expected_raw_weight_sum": {"9": 0.998695472581},
+ "golden": {
+  "mode": 6,
+  "tolerance": 0.001,
+  "p_blue": [
+   0.580, 0.420, 0.368, 0.423, 0.566,
+   0.420, 0.370, 0.335, 0.366, 0.435,
+   0.362, 0.377, 0.336, 0.367, 0.435,
+   0.414, 0.442, 0.375, 0.422, 0.566,
+   0.550, 0.499, 0.382, 0.468, 0.725
+  ],
+  "stats": {"n_sum_w2": 1.28, "entropy_bits": 19.14, "max_min_ratio": 13.9, "tolerance": 0.05}
+ }
+}
