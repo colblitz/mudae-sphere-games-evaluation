@@ -65,6 +65,7 @@ LEADERBOARD_DIR = REPO_ROOT / "leaderboards"
 SCORES_DIR = REPO_ROOT / "scores"
 README_PATH = REPO_ROOT / "README.md"
 TRACE_BOARD_STATS_PATH = REPO_ROOT / "data" / "trace_board_stats.json"
+OT12_MODEL_PATH = REPO_ROOT / "data" / "ot12" / "ot12_model.json"
 
 LEADERBOARD_SENTINEL_START = "<!-- LEADERBOARD_START -->"
 LEADERBOARD_SENTINEL_END = "<!-- LEADERBOARD_END -->"
@@ -425,46 +426,37 @@ def update_leaderboard_top5(top5: list[dict], new_entry: dict, max_entries: int 
     return new_top, changed
 
 
+def ensure_ot12_model() -> None:
+    """Generate the ot12 board files and model JSON (data/ot12) when missing; a few seconds, no network."""
+    needed = [OT12_MODEL_PATH] + [REPO_ROOT / "data" / "ot12" / f"ot12_boards_{n}.bin" for n in (6, 7, 8, 9)]
+    if all(p.exists() for p in needed):
+        return
+    print("[build] Generating the ot12 game model (make ot12-boards) ...")
+    if subprocess.run(["make", "ot12-boards"], cwd=REPO_ROOT).returncode != 0:
+        print("ERROR: ot12 model generation failed", file=sys.stderr)
+        sys.exit(1)
+
+
 def compute_ot_aggregate_ev(result: dict[str, Any]) -> float:
-    """Recompute ot aggregate_ev using empirical mode probabilities from
-    data/trace_board_stats.json instead of the harness's board-count weighting.
+    """Recompute ot aggregate_ev with the real mode mix (games per n_colors in data/ot12/ot12_model.json).
 
-    The harness weights variants by n_boards (number of board configurations),
-    which is dominated by rarer high-color variants.  The empirical rates reflect
-    how often each variant actually occurs in real Mudae play.
-
-    9-color has 0 observed occurrences; we assign it a tiny symbolic weight of
-    1 / (total_observed_games + 1) so it contributes a negligible trace amount.
+    The harness result is already a mode-mix weighted mean over the variants it evaluated; this recomputation keeps
+    the weights in one place (the generated model) and restricts them to the evaluated variants.
     """
     variants = {v["n_colors"]: v for v in result.get("variants", [])}
     if not variants:
         return result.get("aggregate_ev", 0.0)
 
     try:
-        with open(TRACE_BOARD_STATS_PATH) as f:
-            stats = json.load(f)
+        with open(OT12_MODEL_PATH) as f:
+            counts = json.load(f).get("mode_counts", {})
     except (FileNotFoundError, json.JSONDecodeError):
-        # Fall back to harness board-count weighting if file is missing
         return result.get("aggregate_ev", 0.0)
 
-    dist = stats.get("mode_distribution", {})
-    total_observed = stats.get("total_games", 1177)
-
-    # Raw empirical rates; 9-color gets a symbolic 1-game weight if unobserved
-    raw_weights: dict[int, float] = {}
-    for nc in [6, 7, 8, 9]:
-        key = f"{nc}-color"
-        rate = dist.get(key, {}).get("rate", 0.0)
-        if rate == 0.0 and nc == 9:
-            rate = 1.0 / (total_observed + 1)
-        raw_weights[nc] = rate
-
-    # Only include variants that the harness actually evaluated
-    active = {nc: w for nc, w in raw_weights.items() if nc in variants and variants[nc].get("ev") is not None}
+    active = {nc: float(counts.get(str(nc), 0.0)) for nc in variants if variants[nc].get("ev") is not None}
     total_w = sum(active.values())
     if total_w == 0.0:
         return result.get("aggregate_ev", 0.0)
-
     return sum(variants[nc]["ev"] * w / total_w for nc, w in active.items())
 
 
@@ -918,6 +910,9 @@ def main() -> None:
         elif is_strategy_stateless(strategy_path):
             use_treewalk = True
             print("[info] Detected sphere:stateless marker — using tree-walk evaluator")
+
+    if args.game == "ot":
+        ensure_ot12_model()
 
     # ------------------------------------------------------------------
     # TRACE MODE

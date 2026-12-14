@@ -25,13 +25,14 @@ HARNESS_DIR = REPO_ROOT / "harness"
 
 def _harness_source_mtime(source: Path) -> float:
     """Return the newest mtime across the given source file and all headers
-    in harness/common/, so that a header change triggers a rebuild."""
+    in harness/common/ and harness/ot12/, so that a header change triggers a rebuild."""
     mtimes = [source.stat().st_mtime]
-    common_dir = HARNESS_DIR / "common"
-    if common_dir.is_dir():
-        for h in common_dir.iterdir():
-            if h.suffix in (".h", ".hpp"):
-                mtimes.append(h.stat().st_mtime)
+    for sub in ("common", "ot12"):
+        d = HARNESS_DIR / sub
+        if d.is_dir():
+            for h in d.iterdir():
+                if h.suffix in (".h", ".hpp"):
+                    mtimes.append(h.stat().st_mtime)
     return max(mtimes)
 
 

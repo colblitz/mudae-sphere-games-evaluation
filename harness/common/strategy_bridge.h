@@ -95,6 +95,9 @@ public:
                              const std::string&        meta_json,
                              const std::vector<int>&   full_sv = {}) = 0;
 
+    // True if the strategy consumes the pre-filtered surviving-board list (strategy_next_click_sv).
+    virtual bool exports_sv() const { return false; }
+
     // Factory: detects language from extension and constructs the right bridge.
     // game_name is one of "oh", "oc", "oq", "ot" (used to find the ABC class).
     static std::unique_ptr<StrategyBridge> load(const std::string& path,
@@ -398,6 +401,8 @@ public:
     void init_evaluation_run() override {
         ir_fn_(instance_);
     }
+
+    bool exports_sv() const override { return nc_sv_fn_ != nullptr; }
 
     void init_game_payload(const std::string& meta_json) override {
         ip_fn_(instance_, meta_json.c_str());

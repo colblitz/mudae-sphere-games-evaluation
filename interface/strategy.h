@@ -182,8 +182,16 @@ class OQStrategy : public StrategyBase {};
  *   "ships_hit"   int  ship cells revealed so far.
  *   "blues_used"  int  blue clicks spent so far.
  *   "max_clicks"  int  base blue click budget (always 4; Extra Chance extends).
+ *   "last_click_idx"    int     cell index (row*5+col) clicked just before this call, -1 on the first call.
+ *   "last_click_color"  string  colour revealed there ("" on the first call).  (Tree-walk evaluator only.)
  *
- * Colors: spT spG spY spO spL spD spR spW spB
+ * Colors: spT spG spY spO spL spD spR spW spB.  Revealed variable-rare cells show their true colour.
+ *
+ * Game model: boards are drawn from the generated model in data/ot12/ (boards weighted by their true
+ * probability, variable rare colours from the observed colour-set table, see ot12_model.json).  Strategies
+ * exporting strategy_next_click_sv receive the layouts consistent with the revealed colours as indices into
+ * the evaluator's board population (data/ot12/ot12_boards_N.bin, or the old boards/ot_boards_N.bin.lzma for
+ * strategies written against it; the evaluator picks the matching one).
  */
 class OTStrategy : public StrategyBase {};
 
